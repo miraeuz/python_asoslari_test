@@ -1,0 +1,32 @@
+{
+ "exam": {
+  "1": "nom = input().strip()\nnarx, soni = map(int, input().split())\njami = narx * soni\nchegirma = jami * 5 // 100\nprint(f\"{nom}: {soni} x {narx:,} = {jami:,} soʻm\")\nprint(f\"Chegirma: {chegirma:,} soʻm\")\nprint(f\"Toʻlov: {jami - chegirma:,} soʻm\")\n",
+  "2": "km, kutish = map(int, input().split())\nmasofa = km * 2500\nkut = kutish * 500\njami = 6000 + masofa + kut\nprint(f\"Masofa uchun: {masofa:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Kutish uchun: {kut:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Jami: {jami:,} soʻm\".replace(\",\", \" \"))\n",
+  "3": "ism, a, b, c = input().split()\na, b, c = int(a), int(b), int(c)\nortacha = (a + b + c) / 3\nprint(f\"{ism.title()}: oʻrtacha {ortacha:.2f}\")\nprint(\"Eng past baho:\", min(a, b, c))\nprint(\"Aʼlochi:\", ortacha >= 4.5)\n",
+  "4": "s = input().replace(\" \", \"\").replace(\"-\", \"\").replace(\"+\", \"\")\nprint(f\"+998 ({s[3:5]}) {s[5:8]}-{s[8:10]}-{s[10:]}\")\nprint(\"Operator kodi:\", s[3:5])\n",
+  "5": "ism, familiya = input().lower().split()\nyil = input().strip()\nlogin = ism + \".\" + familiya\nprint(\"Login:\", login)\nprint(\"Email:\", login + \"@mirae.uz\")\nprint(\"Parol:\", familiya[:3].title() + yil[-2:] + \"!\")\n",
+  "6": "shahar, c = input().split()\nc = float(c)\nf = c * 9 / 5 + 32\nprint(f\"{shahar}: {c:.1f}°C = {f:.1f}°F\")\nprint(\"Muzlash xavfi:\", c <= 0)\n",
+  "7": "oldingi, joriy = map(int, input().split())\nsarf = joriy - oldingi\nprint(f\"Sarf: {sarf} kVt·soat\")\nprint(f\"Toʻlov: {sarf * 800:,} soʻm\".replace(\",\", \" \"))\nprint(\"Limitdan oshdi:\", sarf > 300)\n",
+  "8": "oquvchi, sigim, ijara = map(int, input().split())\navtobus = (oquvchi + sigim - 1) // sigim\njami = avtobus * ijara\nhar_biri = (jami + oquvchi - 1) // oquvchi\nprint(f\"Avtobuslar: {avtobus}\")\nprint(f\"Jami ijara: {jami:,} soʻm\")\nprint(f\"Har bir oʻquvchi: {har_biri:,} soʻm\")\nprint(f\"Boʻsh oʻrinlar: {avtobus * sigim - oquvchi}\")\n",
+  "9": "parol = input()\nprint(\"Uzunligi 8 dan kam emas:\", len(parol) >= 8)\nprint(\"Faqat raqamlardan iborat:\", parol.isdigit())\nprint(\"Faqat harflardan iborat:\", parol.isalpha())\nprint(\"Katta harf bor:\", parol.lower() != parol)\n",
+  "10": "sana = input().strip()\nyil, oy, kun = sana[:4], sana[5:7], sana[8:10]\nprint(kun + \".\" + oy + \".\" + yil)\nprint(\"Chorak:\", (int(oy) - 1) // 3 + 1)\n",
+  "11": "kurs = int(input())\ndollar = float(input())\nsumma = round(dollar * kurs)\nkomissiya = summa * 1 // 100\nprint(f\"Summa: {summa:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Komissiya: {komissiya:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Qoʻlga: {summa - komissiya:,} soʻm\".replace(\",\", \" \"))\n",
+  "12": "bosh, kirim, chiqim = map(int, input().split())\nqoldiq = bosh + kirim - chiqim\nprint(f\"Qoldiq: {qoldiq} dona\")\nprint(\"Buyurtma kerak:\", qoldiq < 50)\n",
+  "13": "xabar = input().strip()\nn = len(xabar)\nk = (n + 69) // 70\nprint(f\"Belgilar: {n}\")\nprint(f\"SMS soni: {k}\")\nprint(f\"Narx: {k * 150} soʻm\")\n",
+  "14": "raqam = input().replace(\" \", \"\")\nprint(raqam[:4] + \" **** **** \" + raqam[-4:])\nprint(\"Humo:\", raqam.startswith(\"9860\"))\n",
+  "15": "katta, bola = map(int, input().split())\njami = katta * 40000 + bola * 20000\nchegirma = jami * 10 // 100\nprint(f\"Jami: {jami:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Chegirma: {chegirma:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Toʻlov: {jami - chegirma:,} soʻm\".replace(\",\", \" \"))\n",
+  "16": "i1, b1 = input().split()\ni2, b2 = input().split()\ni3, b3 = input().split()\nb1, b2, b3 = int(b1), int(b2), int(b3)\nprint(f\"{'Ism':<10}{'Ball':>5}\")\nprint(f\"{i1.title():<10}{b1:>5}\")\nprint(f\"{i2.title():<10}{b2:>5}\")\nprint(f\"{i3.title():<10}{b3:>5}\")\nprint(\"-\" * 15)\nprint(f\"{'Oʻrtacha':<10}{(b1 + b2 + b3) / 3:>5.1f}\")\nprint(\"Eng yuqori ball:\", max(b1, b2, b3))\n",
+  "17": "start, marra = input().split()\ns1 = int(start[:2]) * 3600 + int(start[3:5]) * 60 + int(start[6:])\ns2 = int(marra[:2]) * 3600 + int(marra[3:5]) * 60 + int(marra[6:])\nfarq = s2 - s1\ndaqiqa, soniya = divmod(farq, 60)\nprint(f\"Natija: {daqiqa} daqiqa {soniya} soniya\")\nprint(\"Jami soniya:\", farq)\n",
+  "18": "gap = input()\nprint(\"Soʻzlar:\", len(gap.split()))\nprint(\"Boʻsh joysiz belgilar:\", len(gap.replace(\" \", \"\")))\nprint(\"Birinchi soʻz:\", gap[:gap.find(\" \")])\nprint(\"Sarlavha:\", gap.title())\n",
+  "19": "kelish, ketish = input().split()\nstavka = int(input())\nbosh = int(kelish[:2]) * 60 + int(kelish[3:])\noxir = int(ketish[:2]) * 60 + int(ketish[3:])\ndaqiqa = oxir - bosh\noddiy = min(daqiqa, 480)\nqoshimcha = max(0, daqiqa - 480)\nhaq = (oddiy * stavka * 2 + qoshimcha * stavka * 3) // 120\nprint(f\"Ishlangan vaqt: {daqiqa // 60} soat {daqiqa % 60} daqiqa\")\nprint(f\"Qoʻshimcha vaqt: {qoshimcha} daqiqa\")\nprint(f\"Ish haqi: {haq:,} soʻm\".replace(\",\", \" \"))\n",
+  "20": "hisob, n, foiz = map(int, input().split())\nchoy = hisob * foiz // 100\njami = hisob + choy\nkishi = (jami + n - 1) // n\nkishi = (kishi + 999) // 1000 * 1000\nprint(f\"Choychaqa: {choy:,} soʻm\")\nprint(f\"Jami: {jami:,} soʻm\")\nprint(f\"Har bir kishi: {kishi:,} soʻm\")\nprint(f\"Ortiqcha: {kishi * n - jami:,} soʻm\")\n"
+ },
+ "sample": {
+  "1": "r = float(input())\nyuza = 3.14 * r * r\nuzunlik = 2 * 3.14 * r\nprint(f\"Yuzi: {yuza:.2f}\")\nprint(f\"Uzunligi: {uzunlik:.2f}\")\n",
+  "2": "ism, familiya = input().split()\nprint(f\"Qisqartma: {familiya.capitalize()} {ism[0].upper()}.\")\nprint(f\"Harflar soni: {len(ism) + len(familiya)}\")\n",
+  "3": "vaqt = input()\ns, d, c = int(vaqt[0:2]), int(vaqt[3:5]), int(vaqt[6:8])\njami = s * 3600 + d * 60 + c\nprint(f\"Jami soniya: {jami}\")\nprint(f\"Jami daqiqa: {jami // 60}\")\n",
+  "4": "narx, foiz = map(int, input().split())\nchegirma = narx * foiz // 100\nyangi = narx - chegirma\nprint(f\"Eski narx: {narx:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Chegirma: {chegirma:,} soʻm\".replace(\",\", \" \"))\nprint(f\"Yangi narx: {yangi:,} soʻm\".replace(\",\", \" \"))\n",
+  "5": "email = input().strip().lower()\njoy = email.find(\"@\")\nprint(f\"Foydalanuvchi: {email[:joy]}\")\nprint(f\"Domen: {email[joy + 1:]}\")\nprint(f\"Uzunligi: {len(email)}\")\nprint(f\"Davlat domeni: {email.endswith('.uz')}\")\n",
+  "6": "km, sarf, narx = input().split()\nkm = int(km); sarf = float(sarf); narx = int(narx)\nlitr = km * sarf / 100\nxarajat = round(litr * narx)\nprint(f\"Sarf: {litr:.1f} litr\")\nprint(f\"Xarajat: {xarajat:,} soʻm\".replace(\",\", \" \"))\nprint(f\"1 km narxi: {xarajat / km:.1f} soʻm\")\n"
+ }
+}
