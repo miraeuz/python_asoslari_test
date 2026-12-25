@@ -5,7 +5,10 @@ import { createRng, shuffle } from "./random";
 
 /** Questions eligible for a part. */
 export function poolFor(part: PartConfig, bank: Bank): number[] {
-  if (part.kind === "problems") return bank.problems.map((p) => p.id);
+  if (part.kind === "problems") {
+    const units = part.pool === "all" ? undefined : part.pool.units;
+    return bank.problems.filter((p) => !units || (p.unit != null && units.includes(p.unit))).map((p) => p.id);
+  }
   if (part.pool === "all") return bank.questions.map((q) => q.id);
   const { topicNumbers, topics } = part.pool;
   return bank.questions
@@ -24,15 +27,28 @@ export function poolFor(part: PartConfig, bank: Bank): number[] {
  */
 export function drawPart(part: PartConfig, bank: Bank, seed: number): number[] {
   const rng = createRng(seed);
-  const pool = poolFor(part, bank);
+  let pool = poolFor(part, bank);
+  if (part.kind === "questions") {
+    // One random member of every family: neighbours get different (same-structure) variants.
+    const fam = new Map<number, number[]>();
+    const famOf = new Map(bank.questions.map((q) => [q.id, q.family]));
+    for (const id of pool) {
+      const f = famOf.get(id) ?? id;
+      fam.set(f, [...(fam.get(f) ?? []), id]);
+    }
+    pool = [...fam.values()].map((members) => members[Math.floor(rng() * members.length)]);
+  }
   const count = Math.min(part.count, pool.length);
   let picked: number[];
 
-  if (part.kind === "questions" && examConfig.stratifyByTopic) {
+  if (examConfig.stratifyByTopic) {
+    // questions are grouped by topic, problems by unit
+    const groupOf = (id: number) =>
+      part.kind === "questions" ? bank.questions.find((x) => x.id === id)!.topic : String(bank.problems.find((x) => x.id === id)!.unit ?? 0);
     const byTopic = new Map<string, number[]>();
     for (const id of pool) {
-      const q = bank.questions.find((x) => x.id === id)!;
-      byTopic.set(q.topic, [...(byTopic.get(q.topic) ?? []), id]);
+      const g = groupOf(id);
+      byTopic.set(g, [...(byTopic.get(g) ?? []), id]);
     }
     const groups = [...byTopic.values()];
     const quotas = groups.map((g) => (g.length / pool.length) * count);

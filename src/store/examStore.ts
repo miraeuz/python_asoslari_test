@@ -1,11 +1,19 @@
 import { useRef } from "react";
 import { create } from "zustand";
-import { examConfig } from "@/config/exam.config";
-import { bank, questionById } from "@/data/bank";
+import { examConfig, exams, getExam, setActiveExam } from "@/config/exam.config";
+import { bankFor, questionById } from "@/data/bank";
 import type { Answer } from "@/lib/grading";
 import type { RunResult } from "@/lib/python";
 import { newSeed } from "@/lib/random";
 import { drawPart, optionOrder } from "@/lib/selection";
+
+export interface TestSummary {
+  passed: number;
+  total: number;
+  /** Per-test outcome, in test order. */
+  results: boolean[];
+  unavailable?: boolean;
+}
 
 export type Phase = "welcome" | "exam" | "transition" | "review" | "results";
 export type PartStatus = "pending" | "active" | "paused" | "submitted" | "expired";
@@ -16,6 +24,12 @@ export interface PartRuntime {
   /** Display order of option keys per question id. */
   optionOrders: Record<number, string[]>;
   remainingMs: number;
+  /** Total time given to this part (base + time carried over from earlier parts). */
+  allottedMs: number;
+  /** Part of allottedMs that was carried over from earlier parts. */
+  carriedMs: number;
+  /** No time limit (sample mode). */
+  untimed?: boolean;
   /** Wall-clock time the clock last started; null while paused. */
   activeSince: number | null;
   status: PartStatus;
@@ -32,6 +46,8 @@ export interface Student {
 
 export interface Attempt {
   id: string;
+  /** Which exam from `exams` this attempt belongs to. */
+  examId: string;
   seed: number;
   createdAt: number;
   student: Student | null;
@@ -46,8 +62,12 @@ export interface Attempt {
   code: Record<string, string>;
   /** Runs the student triggered while solving. */
   runs: Record<string, RunResult>;
-  /** Runs made at final submit to check solutions against the example. */
+  /** Runs made at final submit to check solutions against the example (first test). */
   finalRuns: Record<string, RunResult>;
+  /** Result of running ALL tests of a problem at final submit. */
+  finalTests: Record<string, TestSummary>;
+  /** Sample mode: items the student has pressed "Tekshirish" on. */
+  checked: Record<string, 1>;
   finishedAt?: number;
 }
 
@@ -58,8 +78,8 @@ interface Snapshot {
 
 interface ExamState {
   attempt: Attempt | null;
-  /** A saved, unfinished or finished attempt found on startup. */
-  saved: Attempt | null;
+  /** Saved attempts (unfinished or finished) per exam id, not currently open. */
+  saved: Record<string, Attempt>;
   rev: number;
   savedRev: number;
   lastSavedAt: number | null;
@@ -68,10 +88,13 @@ interface ExamState {
   /** Set when an unfinished attempt was reopened automatically after a reload. */
   restoredAt: number | null;
 
-  start(student: Student | null): void;
-  resume(): void;
-  discardSaved(): void;
+  start(examId: string, student: Student | null): void;
+  resume(examId: string): void;
+  discardSaved(examId: string): void;
+  /** Delete the open attempt and return to the exam menu. */
   reset(): void;
+  /** Save the open attempt and return to the exam menu (results are kept). */
+  backToMenu(): void;
 
   goTo(index: number): void;
   next(): void;
@@ -80,6 +103,8 @@ interface ExamState {
   toggleMark(key: string): void;
   setCode(key: string, code: string): void;
   setRun(key: string, run: RunResult, final?: boolean): void;
+  setTests(key: string, summary: TestSummary): void;
+  markChecked(key: string): void;
 
   submitPart(): void;
   expireActivePart(): void;
@@ -94,6 +119,7 @@ interface ExamState {
 export const itemKey = (partId: string, itemId: number) => `${partId}:${itemId}`;
 
 export function remainingOf(part: PartRuntime, now = Date.now()) {
+  if (part.untimed) return Infinity;
   if (part.activeSince == null) return part.remainingMs;
   return Math.max(0, part.remainingMs - (now - part.activeSince));
 }
@@ -104,35 +130,62 @@ function pause(part: PartRuntime, now: number): PartRuntime {
   return { ...part, remainingMs: remainingOf(part, now), activeSince: null };
 }
 
-function loadSaved(): Attempt | null {
+const keyFor = (examId: string) => `${examConfig.storage.attemptKey}:${examId}`;
+
+function loadSaved(examId: string): Attempt | null {
   try {
-    const raw = localStorage.getItem(examConfig.storage.attemptKey);
+    const raw = localStorage.getItem(keyFor(examId));
     if (!raw) return null;
     const snap = JSON.parse(raw) as Snapshot;
-    if (snap?.v !== 1 || !snap.attempt?.parts) return null;
-    // Bank or config changed shape since this attempt → discard rather than crash.
-    if (snap.attempt.parts.length !== examConfig.parts.length) return null;
-    return snap.attempt;
+    if (snap?.v !== 1 || !snap.attempt?.parts || snap.attempt.examId !== examId) return null;
+    // Config changed shape since this attempt → discard rather than crash.
+    const parts = getExam(examId).parts;
+    if (snap.attempt.parts.length !== parts.length || snap.attempt.parts.some((p, i) => p.id !== parts[i].id)) return null;
+    const at = snap.attempt;
+    at.finalTests ??= {};
+    at.checked ??= {};
+    return at;
   } catch {
     return null;
   }
 }
 
-function writeSnapshot(attempt: Attempt | null) {
+function loadAllSaved(): Record<string, Attempt> {
+  const out: Record<string, Attempt> = {};
+  for (const e of exams) {
+    const a = loadSaved(e.id);
+    if (a) out[e.id] = a;
+  }
+  return out;
+}
+
+function writeSnapshot(attempt: Attempt) {
   try {
-    if (!attempt) localStorage.removeItem(examConfig.storage.attemptKey);
-    else localStorage.setItem(examConfig.storage.attemptKey, JSON.stringify({ v: 1, attempt } satisfies Snapshot));
+    localStorage.setItem(keyFor(attempt.examId), JSON.stringify({ v: 1, attempt } satisfies Snapshot));
     return true;
   } catch {
     return false;
   }
 }
 
-/** On reload, reopen an unfinished attempt straight away (no detour via the welcome page). */
+function removeSnapshot(examId: string) {
+  try {
+    localStorage.removeItem(keyFor(examId));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** On reload, reopen the most recent unfinished attempt straight away (no detour via the menu). */
 function initialState() {
-  const saved = loadSaved();
-  if (saved && saved.phase !== "results") return { attempt: saved as Attempt | null, saved: null as Attempt | null, restoredAt: Date.now() as number | null };
-  return { attempt: null as Attempt | null, saved, restoredAt: null as number | null };
+  const saved = loadAllSaved();
+  const live = Object.values(saved)
+    .filter((a) => a.phase !== "results")
+    .sort((x, y) => y.createdAt - x.createdAt)[0];
+  if (!live) return { attempt: null as Attempt | null, saved, restoredAt: null as number | null };
+  setActiveExam(live.examId);
+  delete saved[live.examId];
+  return { attempt: live, saved, restoredAt: Date.now() };
 }
 
 export const useExam = create<ExamState>()((set, get) => {
@@ -164,6 +217,13 @@ export const useExam = create<ExamState>()((set, get) => {
         i === idx ? { ...pause(p, now), status, submittedAt: now, remainingMs: status === "expired" ? 0 : remainingOf(p, now) } : p,
       );
       const nextPending = a.parts.findIndex((p) => p.status === "pending");
+      // Carry-over: the unused time of the part just closed is added to the next part.
+      if (nextPending !== -1 && getExam(a.examId).carryOver && status === "submitted" && !a.parts[idx].untimed) {
+        const left = a.parts[idx].remainingMs;
+        a.parts = a.parts.map((p, i) =>
+          i === nextPending ? { ...p, remainingMs: p.remainingMs + left, allottedMs: p.allottedMs + left, carriedMs: p.carriedMs + left } : p,
+        );
+      }
       if (nextPending !== -1) {
         a.phase = "transition";
         a.transitionFrom = idx;
@@ -184,10 +244,12 @@ export const useExam = create<ExamState>()((set, get) => {
     direction: 1,
     restoredAt: init.restoredAt,
 
-    start(student) {
+    start(examId, student) {
+      setActiveExam(examId);
       const seed = newSeed();
       const now = Date.now();
-      const parts: PartRuntime[] = examConfig.parts.map((cfg, i) => {
+      const bank = bankFor(getExam(examId).bank);
+      const parts: PartRuntime[] = getExam(examId).parts.map((cfg, i) => {
         const itemIds = drawPart(cfg, bank, seed + i * 7919);
         const optionOrders: Record<number, string[]> = {};
         if (cfg.kind === "questions") {
@@ -201,6 +263,9 @@ export const useExam = create<ExamState>()((set, get) => {
           itemIds,
           optionOrders,
           remainingMs: cfg.durationMinutes * 60_000,
+          allottedMs: cfg.durationMinutes * 60_000,
+          carriedMs: 0,
+          untimed: cfg.durationMinutes === 0 ? true : undefined,
           activeSince: i === 0 ? now : null,
           status: i === 0 ? "active" : "pending",
           cursor: 0,
@@ -209,6 +274,7 @@ export const useExam = create<ExamState>()((set, get) => {
       });
       const attempt: Attempt = {
         id: `${now.toString(36)}-${seed.toString(36)}`,
+        examId,
         seed,
         createdAt: now,
         student,
@@ -221,25 +287,41 @@ export const useExam = create<ExamState>()((set, get) => {
         code: {},
         runs: {},
         finalRuns: {},
+        finalTests: {},
+        checked: {},
       };
       writeSnapshot(attempt);
-      set({ attempt, saved: null, rev: 1, savedRev: 1, lastSavedAt: now, direction: 1 });
+      const saved = { ...get().saved };
+      delete saved[examId];
+      set({ attempt, saved, rev: 1, savedRev: 1, lastSavedAt: now, direction: 1 });
     },
 
-    resume() {
-      const saved = get().saved;
-      if (!saved) return;
-      set({ attempt: saved, saved: null, rev: 1, savedRev: 1, lastSavedAt: Date.now() });
+    resume(examId) {
+      const target = get().saved[examId];
+      if (!target) return;
+      setActiveExam(examId);
+      const saved = { ...get().saved };
+      delete saved[examId];
+      set({ attempt: target, saved, rev: 1, savedRev: 1, lastSavedAt: Date.now() });
     },
 
-    discardSaved() {
-      writeSnapshot(null);
-      set({ saved: null });
+    discardSaved(examId) {
+      removeSnapshot(examId);
+      const saved = { ...get().saved };
+      delete saved[examId];
+      set({ saved });
     },
 
     reset() {
-      writeSnapshot(null);
-      set({ attempt: null, saved: null, rev: 0, savedRev: 0, lastSavedAt: null });
+      const a = get().attempt;
+      if (a) removeSnapshot(a.examId);
+      set({ attempt: null, saved: loadAllSaved(), rev: 0, savedRev: 0, lastSavedAt: null });
+    },
+
+    backToMenu() {
+      const a = get().attempt;
+      if (a) writeSnapshot(a);
+      set({ attempt: null, saved: loadAllSaved(), rev: 0, savedRev: 0, lastSavedAt: null });
     },
 
     goTo(index) {
@@ -270,6 +352,11 @@ export const useExam = create<ExamState>()((set, get) => {
         if (answer) answers[key] = answer;
         else delete answers[key];
         a.answers = answers;
+        if (a.checked[key]) {
+          const checked = { ...a.checked };
+          delete checked[key];
+          a.checked = checked;
+        }
       });
     },
     toggleMark(key) {
@@ -285,6 +372,16 @@ export const useExam = create<ExamState>()((set, get) => {
       if (get().attempt?.phase !== "exam") return;
       mutate((a) => {
         a.code = { ...a.code, [key]: code };
+      });
+    },
+    setTests(key, summary) {
+      mutate((a) => {
+        a.finalTests = { ...a.finalTests, [key]: summary };
+      });
+    },
+    markChecked(key) {
+      mutate((a) => {
+        a.checked = { ...a.checked, [key]: 1 };
       });
     },
     setRun(key, run, final) {
@@ -362,7 +459,7 @@ export const useExam = create<ExamState>()((set, get) => {
 
     persistNow() {
       const { attempt, rev } = get();
-      if (writeSnapshot(attempt)) set({ savedRev: rev, lastSavedAt: Date.now() });
+      if (attempt && writeSnapshot(attempt)) set({ savedRev: rev, lastSavedAt: Date.now() });
     },
   };
 });
@@ -372,8 +469,8 @@ export const useAttempt = () => useExam((s) => s.attempt);
 
 /**
  * The open attempt for screens that require one. While a screen animates
- * out after the attempt was closed (reset), it keeps the last attempt it
- * rendered instead of crashing on `null`.
+ * out after the attempt was closed (back to menu / reset), it keeps the last
+ * attempt it rendered instead of crashing on `null`.
  */
 export function useOpenAttempt(): Attempt {
   const a = useExam((s) => s.attempt);

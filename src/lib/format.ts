@@ -38,6 +38,9 @@ export const typeLabel = {
   true_false: "Toʻgʻri / Notoʻgʻri",
   fill_blank: "Boʻsh joyni toʻldiring",
   output: "Natijani yozing",
+  order: "Tartibga keltiring",
+  match: "Juftlab bogʻlang",
+  find_line: "Xato qatorni toping",
 } as const;
 
 export function gradeLabel(pct: number) {

@@ -4,7 +4,7 @@
  * follows this shape — see README "Savollar bankini almashtirish".
  */
 
-export type QuestionType = "single_choice" | "multiple_choice" | "true_false" | "fill_blank" | "output";
+export type QuestionType = "single_choice" | "multiple_choice" | "true_false" | "fill_blank" | "output" | "order" | "match" | "find_line";
 export type Difficulty = "easy" | "medium" | "hard";
 
 export interface RawQuestion {
@@ -17,6 +17,12 @@ export interface RawQuestion {
   options?: string[];
   correct_answer: string | string[];
   explanation: string;
+  topic_number?: string;
+  /** `match` only: right-hand column (outputs), numbered 1..n in this order. */
+  right?: string[];
+  /** Variants of one question share a family (id of the original). One member per family is drawn. */
+  family?: number;
+  variant?: number;
 }
 
 export interface RawProblem {
@@ -29,6 +35,13 @@ export interface RawProblem {
   difficulty: Difficulty;
   /** Optional group used by problem pools (`pool.units`). */
   unit?: number;
+  tests?: ProblemTest[];
+}
+
+export interface ProblemTest {
+  input: string;
+  output: string;
+  hidden: boolean;
 }
 
 export interface RawBank {
@@ -57,6 +70,10 @@ export interface Question {
   options: Option[];
   correct: string | string[];
   explanation: string;
+  /** `match` only: right-hand column, numbered 1..n. */
+  right: string[];
+  /** Same-structure siblings share a family; an exam draws one member per family. */
+  family: number;
 }
 
 export interface Problem {
@@ -68,6 +85,7 @@ export interface Problem {
   topics: string[];
   difficulty: Difficulty;
   unit?: number;
+  tests: ProblemTest[];
 }
 
 export interface Bank {
@@ -80,7 +98,7 @@ export interface Bank {
 const OPTION_RE = /^([A-Z])\)\s?([\s\S]*)$/;
 const FENCE_RE = /```[a-z]*\n[\s\S]*?```/g;
 
-export function normalizeBank(raw: RawBank): Bank {
+export function normalizeBank(raw: RawBank, idOffset = 0): Bank {
   const topicNumbers = new Map<string, string>();
   const topics: Bank["topics"] = [];
   for (const [label, count] of Object.entries(raw.topics_distribution ?? {})) {
@@ -103,21 +121,23 @@ export function normalizeBank(raw: RawBank): Bank {
     });
     const prompt = q.code ? q.question.replace(FENCE_RE, "").trim() : q.question.trim();
     return {
-      id: q.id,
+      id: q.id + idOffset,
+      family: (q.family ?? q.id) + idOffset,
       topic: q.topic,
-      topicNumber: topicNumbers.get(q.topic),
+      topicNumber: q.topic_number ?? topicNumbers.get(q.topic),
       type: q.type,
       difficulty: q.difficulty,
       prompt,
       code: q.code,
       options,
+      right: q.right ?? [],
       correct: q.correct_answer,
       explanation: q.explanation,
     };
   });
 
   const problems: Problem[] = raw.practical_problems.map((p) => ({
-    id: p.id,
+    id: p.id + idOffset,
     title: p.title,
     description: p.description,
     inputExample: p.input_example,
@@ -125,6 +145,7 @@ export function normalizeBank(raw: RawBank): Bank {
     topics: p.topics_used,
     difficulty: p.difficulty,
     unit: p.unit,
+    tests: p.tests ?? [{ input: p.input_example, output: p.output_example, hidden: false }],
   }));
 
   return { course: String(raw.meta?.course ?? "Python Academy"), topics, questions, problems };

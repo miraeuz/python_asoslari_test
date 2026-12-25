@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { DifficultyDots } from "@/components/exam/Difficulty";
 import { examConfig } from "@/config/exam.config";
+import { judge, type JudgeResult } from "@/lib/judge";
 import type { Problem } from "@/data/schema";
 import { normalizeOutput } from "@/lib/grading";
 import { pythonEngine, runPython, type RunResult } from "@/lib/python";
@@ -60,14 +61,26 @@ export const ProblemView = forwardRef<
     run: RunResult | undefined;
     onCode: (c: string) => void;
     onRun: (r: RunResult) => void;
+    /** Sample mode: let the student check the solution against all tests. */
+    instant?: boolean;
   }
->(function ProblemView({ p, number, total, code, run, onCode, onRun }, headingRef) {
+>(function ProblemView({ p, number, total, code, run, onCode, onRun, instant }, headingRef) {
+  const [judged, setJudged] = useState<JudgeResult | null>(null);
+  const [judging, setJudging] = useState(false);
+  const checkAll = async () => {
+    if (judging) return;
+    setJudging(true);
+    const r = await judge(value, p.tests);
+    setJudged(r);
+    setJudging(false);
+  };
   const value = code ?? STARTER_CODE;
   const [stdin, setStdin] = useState(p.inputExample);
   const [running, setRunning] = useState(false);
   const engine = useEngineState();
 
   useEffect(() => setStdin(p.inputExample), [p.id, p.inputExample]);
+  useEffect(() => setJudged(null), [p.id, code]);
 
   const usingExample = stdin === p.inputExample;
   const matches = run?.status === "ok" && usingExample && normalizeOutput(run.stdout) === normalizeOutput(p.outputExample);
@@ -216,14 +229,57 @@ export const ProblemView = forwardRef<
           </div>
         </div>
 
+
+        {instant && judged && (
+          <div className={cn("rounded-xl border p-4", judged.summary.unavailable ? "border-border" : judged.summary.passed === judged.summary.total ? "border-success/40 bg-success-soft/50" : "border-destructive/30 bg-destructive-soft/40")} role="status">
+            {judged.summary.unavailable ? (
+              <p className="text-sm font-semibold">Python muhitini yuklab boʻlmadi — internetni tekshiring.</p>
+            ) : (
+              <>
+                <p className="text-sm font-bold">
+                  {judged.summary.passed === judged.summary.total ? "✓ Barcha testlar oʻtdi — masala yechildi!" : `Testlar: ${judged.summary.passed} / ${judged.summary.total} oʻtdi`}
+                </p>
+                <ul className="mt-3 space-y-2 text-[0.8125rem]">
+                  {judged.details.map((d) => (
+                    <li key={d.index} className="rounded-lg border bg-card/70 p-2.5">
+                      <div className="flex items-center gap-2 font-semibold">
+                        {d.ok ? <Check className="size-4 text-success" /> : <X className="size-4 text-destructive" />}
+                        {d.hidden ? `Yashirin test ${d.index + 1}` : `Test ${d.index + 1}`}
+                        <span className="font-normal text-muted-foreground">{d.ok ? "oʻtdi" : "oʻtmadi"}</span>
+                      </div>
+                      {!d.hidden && !d.ok && (
+                        <div className="mt-2 grid gap-2 font-mono text-[0.75rem] sm:grid-cols-3">
+                          <div><div className="mb-0.5 font-sans font-semibold text-muted-foreground">Kirish</div><pre className="whitespace-pre-wrap">{d.input}</pre></div>
+                          <div><div className="mb-0.5 font-sans font-semibold text-muted-foreground">Kutilgan</div><pre className="whitespace-pre-wrap">{d.expected}</pre></div>
+                          <div><div className="mb-0.5 font-sans font-semibold text-muted-foreground">Sizniki</div><pre className="whitespace-pre-wrap">{d.stderr ? d.stderr.split("\n").slice(-2).join("\n") : d.got || "(boʻsh)"}</pre></div>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-            Yakuniy topshirishda yechimingiz namuna kirish bilan avtomatik tekshiriladi. Ishga tushirish ixtiyoriy.
+            {instant
+              ? "“Tekshirish” yechimingizni barcha testlar bilan sinaydi (yashirinlari ham). Cheksiz urinish mumkin."
+              : "Yakuniy topshirishda yechimingiz barcha testlar (yashirinlari ham) bilan avtomatik tekshiriladi. Ishga tushirish ixtiyoriy."}
           </p>
+          <div className="flex flex-wrap gap-2">
+          {instant && (
+            <Button onClick={checkAll} disabled={judging || running || !examConfig.python.enabled} className="min-w-[10rem]">
+              {judging ? <Loader2 className="animate-spin" /> : <Check />}
+              {judging ? "Tekshirilmoqda" : "Tekshirish"}
+            </Button>
+          )}
           <Button onClick={execute} disabled={running || !examConfig.python.enabled} variant="accent" className={cn("min-w-[11rem]")}>
             {running ? <Loader2 className="animate-spin" /> : <Play className="fill-current" />}
             {running ? "Bajarilmoqda" : "Ishga tushirish"}
           </Button>
+          </div>
         </div>
       </section>
     </article>

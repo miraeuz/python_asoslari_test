@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { examConfig } from "@/config/exam.config";
 import type { Question } from "@/data/schema";
 import { typeLabel } from "@/lib/format";
-import type { Answer } from "@/lib/grading";
+import { answerToText, type Answer } from "@/lib/grading";
 import type { ExamResults, ItemResult, ItemVerdict } from "@/lib/results";
 import { cn } from "@/lib/utils";
 import type { Attempt } from "@/store/examStore";
@@ -89,6 +89,13 @@ function QuestionDetail({ q, answer, order, verdict }: { q: Question; answer: An
           ok={verdict === "correct"}
         />
       )}
+      {(q.type === "order" || q.type === "match" || q.type === "find_line") && (
+        <OutputPair
+          yours={answerToText(q, answer, () => "")}
+          correct={reveal ? answerToText(q, q.type === "find_line" ? { kind: "choice", value: String(q.correct) } : { kind: "text", value: String(q.correct) }, () => "") : "•••"}
+          ok={verdict === "correct"}
+        />
+      )}
       {(q.type === "fill_blank" || q.type === "output") && (
         <OutputPair yours={answer?.kind === "text" ? answer.value : ""} correct={reveal ? String(q.correct) : "•••"} ok={verdict === "correct"} />
       )}
@@ -117,6 +124,12 @@ function ProblemDetail({ item, code }: { item: ItemResult; code: string | undefi
       {item.verdict !== "unanswered" && (
         <>
           <OutputPair yours={run?.stdout ?? ""} correct={p.outputExample} yoursLabel="Dasturingiz natijasi" correctLabel="Kutilgan natija" ok={item.verdict === "correct"} />
+          {item.tests && !item.tests.unavailable && (
+            <p className={cn("rounded-xl border p-3 text-sm font-semibold", item.tests.passed === item.tests.total ? "border-success/30 bg-success-soft/50 text-success" : "border-destructive/30 bg-destructive-soft/50 text-destructive")}>
+              Testlar: {item.tests.passed} / {item.tests.total} oʻtdi
+              {item.tests.passed < item.tests.total && <span className="font-normal"> — masala hisoblanishi uchun barcha testlar (yashirinlari ham) oʻtishi kerak.</span>}
+            </p>
+          )}
           {run?.stderr && <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border border-destructive/30 bg-destructive-soft/50 p-3 font-mono text-[0.7812rem] text-destructive">{run.stderr}</pre>}
         </>
       )}

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { Tip } from "@/components/ui/tooltip";
 import { examConfig } from "@/config/exam.config";
+import { useExam } from "@/store/examStore";
 import { usePrefs } from "@/store/prefsStore";
 import { SaveIndicator } from "./SaveIndicator";
 import { ThemeMenu } from "./ThemeMenu";
@@ -25,6 +26,7 @@ export function ExamHeader({
   const cfg = examConfig.parts[partIndex];
   const { sidebarCollapsed, toggleSidebar } = usePrefs();
   const left = total - answered;
+  const allottedMs = useExam((s) => s.attempt?.parts[partIndex]?.allottedMs) ?? cfg.durationMinutes * 60_000;
   return (
     <header className="glass sticky top-0 z-40 border-b border-border/70">
       <div className="flex h-16 w-full items-center gap-3 px-3 sm:px-5">
@@ -58,7 +60,11 @@ export function ExamHeader({
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <SaveIndicator />
-          <TimerPill remainingMs={remainingMs} totalMs={cfg.durationMinutes * 60_000} />
+          {Number.isFinite(remainingMs) ? (
+            <TimerPill remainingMs={remainingMs} totalMs={allottedMs} />
+          ) : (
+            <span className="flex h-10 items-center rounded-full border bg-card/80 px-3.5 text-[0.8125rem] font-semibold text-muted-foreground">Vaqtsiz mashq</span>
+          )}
           <Tip label={`${answered} ta javob berildi, ${left} ta qoldi`}>
             <div className="flex h-10 items-center gap-2 rounded-full border bg-card/80 pl-1 pr-3">
               <ProgressRing value={total ? answered / total : 0} size={32} stroke={3.5}>

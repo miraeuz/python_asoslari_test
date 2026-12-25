@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { RotateCcw } from "lucide-react";
 import { ActionBar } from "@/components/exam/ActionBar";
+import { InstantFeedback } from "@/components/exam/InstantFeedback";
 import { ExamHeader } from "@/components/exam/ExamHeader";
 import { QuestionNavigator } from "@/components/exam/QuestionNavigator";
 import { QuestionView } from "@/components/exam/QuestionView";
@@ -51,7 +52,8 @@ function RestoredNotice() {
 export function ExamScreen() {
   const attempt = useOpenAttempt();
   const direction = useExam((s) => s.direction);
-  const { next, prev, setAnswer, toggleMark, setCode, setRun, submitPart, expireActivePart } = useExam.getState();
+  const { next, prev, setAnswer, toggleMark, setCode, setRun, submitPart, expireActivePart, markChecked } = useExam.getState();
+  const instant = examConfig.activeExam.instantFeedback;
   const { sidebarCollapsed, toggleSidebar } = usePrefs();
   const isDesktop = useIsDesktop();
   const reduce = useReducedMotion();
@@ -174,6 +176,18 @@ export function ExamScreen() {
                   answer={attempt.answers[key]}
                   marked={!!attempt.marked[key]}
                   onAnswer={(a) => setAnswer(key, a)}
+                  extra={
+                    instant ? (
+                      <InstantFeedback
+                        q={question}
+                        answer={attempt.answers[key]}
+                        order={order}
+                        checked={!!attempt.checked[key]}
+                        onCheck={() => markChecked(key)}
+                        onRetry={() => setAnswer(key, null)}
+                      />
+                    ) : undefined
+                  }
                 />
               )}
               {problem && (
@@ -186,6 +200,7 @@ export function ExamScreen() {
                   run={attempt.runs[key]}
                   onCode={(c) => setCode(key, c)}
                   onRun={(r) => setRun(key, r)}
+                  instant={instant}
                 />
               )}
             </motion.div>

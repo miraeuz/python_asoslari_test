@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Bookmark } from "lucide-react";
 import { CodeBlock } from "@/components/code/CodeBlock";
@@ -9,6 +9,7 @@ import type { Answer } from "@/lib/grading";
 import { typeLabel } from "@/lib/format";
 import { ChoiceOptions } from "./ChoiceOptions";
 import { DifficultyDots } from "./Difficulty";
+import { FindLineInput, MatchInput, OrderInput } from "./SpecialInputs";
 import { FillBlankInput, OutputAnswerInput } from "./TextAnswerInput";
 import { TrueFalseInput } from "./TrueFalseInput";
 
@@ -22,8 +23,9 @@ export const QuestionView = forwardRef<
     answer: Answer | undefined;
     marked: boolean;
     onAnswer: (a: Answer | null) => void;
+    extra?: ReactNode;
   }
->(function QuestionView({ q, number, total, order, answer, marked, onAnswer }, headingRef) {
+>(function QuestionView({ q, number, total, order, answer, marked, onAnswer, extra }, headingRef) {
   const idPrefix = `q${q.id}`;
   return (
     <article
@@ -66,7 +68,7 @@ export const QuestionView = forwardRef<
           <RichText text={q.prompt} inHeading />
         </h1>
 
-        {q.code && <CodeBlock code={q.code} className="mt-5" />}
+        {q.code && q.type !== "find_line" && <CodeBlock code={q.code} className="mt-5" />}
       </div>
 
       {/* ── Answer ── */}
@@ -78,6 +80,10 @@ export const QuestionView = forwardRef<
         {q.type === "true_false" && <TrueFalseInput answer={answer} onChange={onAnswer} idPrefix={idPrefix} />}
         {q.type === "fill_blank" && <FillBlankInput answer={answer} onChange={onAnswer} id={`${idPrefix}-input`} />}
         {q.type === "output" && <OutputAnswerInput answer={answer} onChange={onAnswer} id={`${idPrefix}-input`} />}
+        {q.type === "order" && <OrderInput q={q} order={order} answer={answer} onChange={onAnswer} />}
+        {q.type === "match" && <MatchInput q={q} order={order} answer={answer} onChange={onAnswer} idPrefix={idPrefix} />}
+        {q.type === "find_line" && <FindLineInput q={q} answer={answer} onChange={onAnswer} />}
+        {extra}
       </div>
     </article>
   );

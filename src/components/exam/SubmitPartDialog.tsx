@@ -38,7 +38,7 @@ export function SubmitPartDialog({
     { label: "Javob berilgan", value: prog.answered, icon: CheckCircle2, cls: "text-success bg-success-soft" },
     { label: "Javobsiz", value: prog.unanswered, icon: AlertTriangle, cls: "text-destructive bg-destructive-soft" },
     { label: "Belgilangan", value: prog.marked, icon: Bookmark, cls: "text-warning bg-warning-soft" },
-    { label: "Qolgan vaqt", value: formatClock(remainingMs), icon: Clock3, cls: "text-primary bg-primary-soft" },
+    { label: "Qolgan vaqt", value: Number.isFinite(remainingMs) ? formatClock(remainingMs) : "—", icon: Clock3, cls: "text-primary bg-primary-soft" },
   ];
 
   return (
@@ -49,7 +49,7 @@ export function SubmitPartDialog({
           <DialogDescription>
             {isLastPart
               ? "Shundan soʻng umumiy koʻrinish sahifasi ochiladi — u yerda barcha qismlarni koʻrib chiqib, imtihonni yakunlaysiz."
-              : `Shundan soʻng keyingi qismga oʻtasiz. ${examConfig.allowReturnToSubmittedParts ? "Vaqti qolgan qismga yakuniy koʻrinishdan qaytish mumkin; qaytmaguningizcha vaqt toʻxtab turadi." : "Bu qismga qaytib boʻlmaydi."}`}
+              : `Shundan soʻng keyingi qismga oʻtasiz.${examConfig.activeExam.carryOver ? " Qolgan vaqtingiz keyingi qismga qoʻshiladi." : ""} ${examConfig.allowReturnToSubmittedParts ? "Vaqti qolgan qismga yakuniy koʻrinishdan qaytish mumkin; qaytmaguningizcha vaqt toʻxtab turadi." : "Bu qismga qaytib boʻlmaydi."}`}
           </DialogDescription>
         </DialogHeader>
 

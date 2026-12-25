@@ -1,8 +1,8 @@
-import { examConfig } from "@/config/exam.config";
+import { getExam } from "@/config/exam.config";
 import { problemById, questionById } from "@/data/bank";
 import type { Problem, Question } from "@/data/schema";
-import { itemKey, type Attempt } from "@/store/examStore";
-import { gradeQuestion, isAnswered, normalizeOutput } from "./grading";
+import { itemKey, type Attempt, type TestSummary } from "@/store/examStore";
+import { gradeQuestion, isAnswered } from "./grading";
 import type { RunResult } from "./python";
 
 export type ItemVerdict = "correct" | "wrong" | "unanswered" | "checking" | "unchecked";
@@ -15,6 +15,7 @@ export interface ItemResult {
   question?: Question;
   problem?: Problem;
   run?: RunResult;
+  tests?: TestSummary;
 }
 
 export interface PartResult {
@@ -57,25 +58,26 @@ export const STARTER_CODE = "# Yechimingizni shu yerga yozing\n";
 
 export const hasSolution = (code: string | undefined) => !!code && code.trim() !== "" && code.trim() !== STARTER_CODE.trim();
 
-export function problemVerdict(p: Problem, code: string | undefined, run: RunResult | undefined): ItemVerdict {
+/** A problem counts only when EVERY test (hidden ones included) passes. */
+export function problemVerdict(_p: Problem, code: string | undefined, tests: TestSummary | undefined): ItemVerdict {
   if (!hasSolution(code)) return "unanswered";
-  if (!run) return "checking";
-  if (run.status === "unavailable") return "unchecked";
-  if (run.status !== "ok") return "wrong";
-  return normalizeOutput(run.stdout) === normalizeOutput(p.outputExample) ? "correct" : "wrong";
+  if (!tests) return "checking";
+  if (tests.unavailable) return "unchecked";
+  return tests.total > 0 && tests.passed === tests.total ? "correct" : "wrong";
 }
 
 export function computeResults(a: Attempt): ExamResults {
   const topicMap = new Map<string, TopicResult>();
 
   const parts: PartResult[] = a.parts.map((part, pi) => {
-    const cfg = examConfig.parts[pi];
+    const cfg = getExam(a.examId).parts[pi];
     const items: ItemResult[] = part.itemIds.map((id, index) => {
       const key = itemKey(part.id, id);
       if (cfg.kind === "problems") {
         const problem = problemById.get(id)!;
         const run = a.finalRuns[key];
-        return { key, partIndex: pi, index, problem, run, verdict: problemVerdict(problem, a.code[key], run) };
+        const tests = a.finalTests[key];
+        return { key, partIndex: pi, index, problem, run, tests, verdict: problemVerdict(problem, a.code[key], tests) };
       }
       const question = questionById.get(id)!;
       const verdict = gradeQuestion(question, a.answers[key]);
@@ -89,7 +91,7 @@ export function computeResults(a: Attempt): ExamResults {
     const correct = count("correct");
     const maxPoints = items.length * cfg.points;
     const start = part.startedAt;
-    const timeSpentMs = start ? cfg.durationMinutes * 60_000 - part.remainingMs : 0;
+    const timeSpentMs = start && !part.untimed ? (part.allottedMs ?? cfg.durationMinutes * 60_000) - part.remainingMs : 0;
     return {
       index: pi,
       title: cfg.title,
@@ -121,7 +123,7 @@ export function computeResults(a: Attempt): ExamResults {
     points,
     maxPoints,
     percent,
-    passed: percent >= examConfig.passPercent,
+    passed: percent >= getExam(a.examId).passPercent,
     timeSpentMs: parts.reduce((s, p) => s + p.timeSpentMs, 0),
     checking: parts.some((p) => p.items.some((i) => i.verdict === "checking")),
   };
@@ -132,7 +134,7 @@ export type CellState = "current" | "answered" | "visited" | "unvisited";
 
 export function partProgress(a: Attempt, pi: number) {
   const part = a.parts[pi];
-  const kind = examConfig.parts[pi].kind;
+  const kind = getExam(a.examId).parts[pi].kind;
   let answered = 0;
   let marked = 0;
   for (const id of part.itemIds) {
@@ -147,5 +149,5 @@ export function partProgress(a: Attempt, pi: number) {
 export function isItemAnswered(a: Attempt, pi: number, id: number) {
   const part = a.parts[pi];
   const key = itemKey(part.id, id);
-  return examConfig.parts[pi].kind === "problems" ? hasSolution(a.code[key]) : isAnswered(a.answers[key]);
+  return getExam(a.examId).parts[pi].kind === "problems" ? hasSolution(a.code[key]) : isAnswered(a.answers[key]);
 }

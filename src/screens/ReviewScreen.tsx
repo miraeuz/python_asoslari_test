@@ -96,7 +96,7 @@ export function ReviewScreen() {
                     <span className="text-base font-medium text-muted-foreground">/{prog.total}</span>
                   </div>
                   <div className="flex items-center gap-1.5 font-mono text-sm tabular-nums text-muted-foreground">
-                    <Clock3 className="size-4" /> {formatClock(remaining)}
+                    <Clock3 className="size-4" /> {Number.isFinite(remaining) ? formatClock(remaining) : "vaqtsiz"}
                   </div>
                 </div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary">

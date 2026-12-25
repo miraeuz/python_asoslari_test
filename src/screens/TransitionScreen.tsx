@@ -25,7 +25,9 @@ export function TransitionScreen() {
   const doneCfg = examConfig.parts[from];
   const nextCfg = examConfig.parts[nextIndex];
   const prog = partProgress(attempt, from);
-  const used = doneCfg.durationMinutes * 60_000 - done.remainingMs;
+  const used = done.allottedMs - done.remainingMs;
+  const leftover = done.status === "submitted" && !done.untimed ? done.remainingMs : 0;
+  const nextPart = attempt.parts[nextIndex];
   const expired = done.status === "expired";
 
   return (
@@ -57,7 +59,13 @@ export function TransitionScreen() {
               <dt className="text-muted-foreground">Belgilangan</dt>
               <dd className="font-semibold tabular-nums">{prog.marked}</dd>
               <dt className="text-muted-foreground">Sarflangan vaqt</dt>
-              <dd className="font-semibold">{formatDuration(Math.max(60_000, used))}</dd>
+              <dd className="font-semibold">{done.untimed ? "—" : formatDuration(Math.max(60_000, used))}</dd>
+              {leftover > 0 && (
+                <>
+                  <dt className="text-muted-foreground">Keyingi qismga qoʻshildi</dt>
+                  <dd className="font-semibold text-success">+{formatDuration(leftover)}</dd>
+                </>
+              )}
             </dl>
           </div>
         </motion.section>
@@ -83,7 +91,8 @@ export function TransitionScreen() {
                   {nextCfg.count} ta {nextCfg.kind === "problems" ? "hayotiy amaliy masala — kod yozasiz va ishga tushirasiz" : "savol: test, natijani topish, boʻsh joyni toʻldirish"}
                 </li>
                 <li className="flex items-center gap-3">
-                  <Clock3 className="size-4 text-accent" /> {nextCfg.durationMinutes} daqiqa
+                  <Clock3 className="size-4 text-accent" />
+                  {nextPart.untimed ? "Vaqt chegarasi yoʻq" : `${formatDuration(nextPart.allottedMs)}${nextPart.carriedMs > 0 ? ` (${nextCfg.durationMinutes} daqiqa + oldingi qismdan qolgan ${formatDuration(nextPart.carriedMs)})` : ""}`}
                 </li>
               </ul>
               <div className="mt-8">
