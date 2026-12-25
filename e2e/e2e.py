@@ -36,6 +36,10 @@ class TG:
         route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body='{"ok":true,"result":{}}')
 
     def last_code(self):
+        for _ in range(100):
+            if any("Imtihon kodi" in m for m in self.messages):
+                break
+            time.sleep(0.1)
         for m in reversed(self.messages):
             r = re.search(r"Imtihon kodi: (\d{6})", m)
             if r:
