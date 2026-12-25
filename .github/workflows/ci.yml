@@ -27,3 +27,5 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 > /tmp/preview.log 2>&1 &
           sleep 4
           python3 e2e/e2e.py
+      - if: failure()
+        run: cat /tmp/preview.log || true

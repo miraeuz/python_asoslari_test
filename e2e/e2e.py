@@ -48,6 +48,8 @@ def new_ctx(p, tg):
     pg = ctx.new_page()
     pg.route("https://api.telegram.org/**", tg.handler)
     pg.on("pageerror", lambda e: fails.append(f"PAGE ERROR {e}"))
+    pg.on("console", lambda m: print("CONSOLE", m.type, m.text[:200]) if m.type == "error" else None)
+    pg.on("requestfailed", lambda r: print("REQFAIL", r.url[:160]))
     return b, ctx, pg
 
 
@@ -63,7 +65,10 @@ def fill_names(pg):
 
 
 def select_card(pg, text):
-    pg.get_by_role("radio").filter(has_text=text).first.click()
+    try:
+        pg.get_by_role("radio").filter(has_text=text).first.click(timeout=15000)
+    except Exception:
+        print("PAGE URL:", pg.url); print("BODY:", pg.inner_text("body")[:1500]); raise
 
 
 def correct_answer(q):
