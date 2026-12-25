@@ -50,6 +50,7 @@ for (const q of bank.questions ?? []) {
   }
   if (q.type === "true_false" && !["True", "False"].includes(q.correct_answer)) errors.push(`${at}: true_false javobi "True" yoki "False" boʻlsin`);
   if ((q.type === "fill_blank" || q.type === "output" || q.type === "order" || q.type === "match" || q.type === "find_line") && typeof q.correct_answer !== "string") errors.push(`${at}: javob satr boʻlishi kerak`);
+  if ((q.type === "fill_blank" || q.type === "output") && typeof q.correct_answer === "string" && !q.correct_answer.trim()) errors.push(`${at}: javob boʻsh (blank-answer) — talaba uni kirita olmaydi`);
   if (q.type === "fill_blank" && !/_{3,}/.test(q.code ?? q.question)) warn.push(`${at}: kodda ____ boʻsh joy topilmadi`);
 }
 
