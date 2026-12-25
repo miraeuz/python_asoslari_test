@@ -174,7 +174,6 @@ def main():
                 expect(pg.get_by_role("status").filter(has_text="Notoʻgʻri").first).to_be_visible()
                 check(f"ui: wrong {q['type']} answer is rejected and the right one is shown", pg.get_by_text("Toʻgʻri javob:").count() == 1)
                 pg.get_by_role("button", name="Qayta urinish").click()
-                pg.get_by_role("button", name="Javobni tozalash").click()
             ui_answer(pg, q, qid, order)
             pg.get_by_role("button", name="Tekshirish").click()
             expect(pg.get_by_role("status").filter(has_text="Toʻgʻri!").first).to_be_visible()
