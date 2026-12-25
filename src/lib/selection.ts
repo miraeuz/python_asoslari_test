@@ -3,6 +3,10 @@ import { examConfig } from "@/config/exam.config";
 import type { Bank } from "@/data/schema";
 import { createRng, shuffle } from "./random";
 
+/** Question types that every sizeable part must contain (so students always meet the variety). */
+const RESERVED_TYPES = ["order", "match", "find_line"] as const;
+const RESERVED_PER_TYPE = 2;
+
 /** Questions eligible for a part. */
 export function poolFor(part: PartConfig, bank: Bank): number[] {
   if (part.kind === "problems") {
@@ -38,7 +42,17 @@ export function drawPart(part: PartConfig, bank: Bank, seed: number): number[] {
     }
     pool = [...fam.values()].map((members) => members[Math.floor(rng() * members.length)]);
   }
-  const count = Math.min(part.count, pool.length);
+  // Reserve a few items of each special type (when the part is big enough to carry them).
+  let reserved: number[] = [];
+  if (part.kind === "questions" && part.count >= 20) {
+    const typeOf = new Map(bank.questions.map((q) => [q.id, q.type as string]));
+    for (const t of RESERVED_TYPES) {
+      reserved.push(...shuffle(pool.filter((id) => typeOf.get(id) === t), rng).slice(0, RESERVED_PER_TYPE));
+    }
+    const taken = new Set(reserved);
+    pool = pool.filter((id) => !taken.has(id));
+  }
+  const count = Math.min(part.count - reserved.length, pool.length);
   let picked: number[];
 
   if (examConfig.stratifyByTopic) {
@@ -68,8 +82,9 @@ export function drawPart(part: PartConfig, bank: Bank, seed: number): number[] {
     picked = shuffle(pool, rng).slice(0, count);
   }
 
+  picked = [...reserved, ...picked];
   if (examConfig.shuffleQuestions) return shuffle(picked, rng);
-  const order = new Map(pool.map((id, i) => [id, i]));
+  const order = new Map([...reserved, ...pool].map((id, i) => [id, i]));
   return picked.sort((a, b) => order.get(a)! - order.get(b)!);
 }
 
