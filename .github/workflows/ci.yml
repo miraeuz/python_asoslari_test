@@ -20,6 +20,8 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /ci/
+          VITE_TG_BOT_TOKEN: "000000:ci-test-token"
+          VITE_TG_CHAT_ID: "-1"
       - name: Brauzer testi (Playwright)
         run: |
           pip install playwright
