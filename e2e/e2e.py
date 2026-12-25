@@ -141,7 +141,7 @@ def main():
         part["optionOrders"] = {}
         for i in picks:
             q = QS[i]
-            if q["options"]:
+            if q.get("options"):
                 keys = [o[0] for o in q["options"]]
                 part["optionOrders"][str(i)] = list(reversed(keys))  # never the canonical order
         a["answers"], a["visited"], a["checked"] = {}, {}, {}
