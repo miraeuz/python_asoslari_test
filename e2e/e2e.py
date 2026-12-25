@@ -258,6 +258,7 @@ def main():
         a = attempt(pg, "sample")
         check("sample: part 3 has 6 problems", len(a["parts"][2]["itemIds"]) == 6)
         ed = pg.get_by_label(re.compile("yechim kodi"))
+        time.sleep(3.6)
         for n in range(6):
             a = attempt(pg, "sample"); pid = a["parts"][2]["itemIds"][a["parts"][2]["cursor"]]
             ed.fill("print('xato')")
@@ -269,7 +270,7 @@ def main():
             check(f"sample problem {pid - 10000}: reference solution passes ALL tests", True)
             if n < 5:
                 pg.get_by_role("button", name="Keyingi savol").click()
-                time.sleep(0.4)
+                time.sleep(3.6)  # autosave interval
         ctx.close(); b.close()
 
     print(f"\nPASSED {len(passed)}  FAILED {len(fails)}")
